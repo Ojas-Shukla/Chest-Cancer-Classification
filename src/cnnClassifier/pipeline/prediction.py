@@ -18,8 +18,7 @@ class PredictionPipeline:
     def __init__(self, filename=None, model_path=None):
         self.filename = filename
         self.model_path = Path(model_path) if model_path else (
-            Path(__file__).resolve().parents[3] / "artifacts" / "training" / "model.h5",
-            Path(__file__).resolve().parents[3] / "model" / "model.h5"
+            Path(__file__).resolve().parents[3] / "artifacts" / "training" / "model.h5"
         )
         self.model = load_model(self.model_path, compile=False)
 
