@@ -1,0 +1,12 @@
+.git/
+.github/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+artifacts/
+logs/
+mlartifacts/
+mlflow.db
+scores.json
+research/

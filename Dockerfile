@@ -3,6 +3,8 @@ FROM python:3.11-slim-bookworm
 WORKDIR /app
 
 COPY requirements.txt .
+COPY setup.py README.md ./
+COPY src ./src
 
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
@@ -15,4 +17,4 @@ COPY . .
 
 EXPOSE 8000
 
-CMD ["python", "main.py"]
+CMD ["python", "app.py"]

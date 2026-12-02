@@ -16,7 +16,7 @@ app = Flask(__name__, template_folder=str(ROOT_DIR / "templates"))
 app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024
 
 predictor = PredictionPipeline(
-    model_path=ROOT_DIR / "artifacts" / "training" / "model.h5"
+    model_path=ROOT_DIR / "model" / "model.h5"
 )
 
 
@@ -61,4 +61,4 @@ def handle_large_upload(_error):
 
 
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=5001)
+    app.run(host="0.0.0.0", port=8000)
