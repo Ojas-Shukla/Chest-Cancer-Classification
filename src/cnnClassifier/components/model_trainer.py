@@ -18,14 +18,14 @@ class Training:
 
     def compile_model(self):
         self.model.compile(
-            optimizer=tf.keras.optimizers.Adam(),
+            optimizer=tf.keras.optimizers.Adam(learning_rate=1e-3),
             loss="categorical_crossentropy",
             metrics=["accuracy"]
         )
 
     def train_valid_generator(self):
         datagenerator_kwargs = dict(
-            rescale = 1./255,
+            preprocessing_function=tf.keras.applications.vgg16.preprocess_input,
             validation_split=0.20
         )
         dataflow_kwargs = dict(
@@ -44,12 +44,11 @@ class Training:
         )
         if self.config.params_is_augmentation:
             train_datagenerator = tf.keras.preprocessing.image.ImageDataGenerator(
-                rotation_range=40,
+                rotation_range=10,
                 horizontal_flip=True,
-                width_shift_range=0.2,
-                height_shift_range=0.2,
-                shear_range=0.2,
-                zoom_range=0.2,
+                width_shift_range=0.05,
+                height_shift_range=0.05,
+                zoom_range=0.1,
                 **datagenerator_kwargs
             )
         else:
@@ -67,15 +66,22 @@ class Training:
         model.save(path)
  
     def train(self):
-        self.steps_per_epoch = self.train_generator.samples // self.train_generator.batch_size
-        self.validation_steps = self.valid_generator.samples // self.valid_generator.batch_size
+        self.steps_per_epoch = len(self.train_generator)
+        self.validation_steps = len(self.valid_generator)
 
         self.model.fit(
             self.train_generator,
             epochs=self.config.params_epochs,
             steps_per_epoch=self.steps_per_epoch,
             validation_steps=self.validation_steps,
-            validation_data=self.valid_generator
+            validation_data=self.valid_generator,
+            callbacks=[
+                tf.keras.callbacks.EarlyStopping(
+                    monitor="val_loss",
+                    patience=3,
+                    restore_best_weights=True
+                )
+            ]
         )
 
         self.save_model(
