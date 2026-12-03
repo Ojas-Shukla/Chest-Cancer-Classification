@@ -16,6 +16,7 @@ jobs:
   integration:
     name: Continuous Integration
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
@@ -58,11 +59,13 @@ jobs:
         id: build-image
         env:
           ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
-          ECR_REPOSITORY: ${{ secrets.ECR_REPOSITORY_NAME }}
+          ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY_NAME }}
           IMAGE_TAG: latest
 
         run: |
           set -e
+
+          echo "Checking ECR configuration..."
 
           if [ -z "$ECR_REGISTRY" ]; then
             echo "ERROR: ECR registry is empty"
@@ -70,21 +73,24 @@ jobs:
           fi
 
           if [ -z "$ECR_REPOSITORY" ]; then
-            echo "ERROR: ECR_REPOSITORY_NAME secret is missing"
+            echo "ERROR: ECR_REPOSITORY_NAME variable is empty"
             exit 1
           fi
 
-          IMAGE_URI="$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
+          IMAGE_URI="${ECR_REGISTRY}/${ECR_REPOSITORY}:${IMAGE_TAG}"
 
-          echo "Building image..."
+          echo "Building Docker image..."
           docker build -t "$IMAGE_URI" .
 
-          echo "Pushing image..."
+          echo "Pushing Docker image to ECR..."
           docker push "$IMAGE_URI"
 
           echo "image=$IMAGE_URI" >> "$GITHUB_OUTPUT"
 
-          echo "Image successfully pushed to ECR"
+          echo "Docker image pushed successfully"
+
+          echo "Generated image output:"
+          cat "$GITHUB_OUTPUT"
 
   Continuous-Deployment:
     name: Continuous Deployment
@@ -109,6 +115,8 @@ jobs:
         env:
           IMAGE_URI: ${{ needs.build-and-push-ecr-image.outputs.image }}
         run: |
+          set -e
+
           if [ -z "$IMAGE_URI" ]; then
             echo "ERROR: Docker image URI was not passed from build job"
             exit 1
@@ -120,15 +128,21 @@ jobs:
         env:
           IMAGE_URI: ${{ needs.build-and-push-ecr-image.outputs.image }}
         run: |
+          set -e
           docker pull "$IMAGE_URI"
 
       - name: Run Docker Image to serve users
         env:
           IMAGE_URI: ${{ needs.build-and-push-ecr-image.outputs.image }}
         run: |
+          set -e
+
           docker rm -f cnncls 2>/dev/null || true
+
           docker run -d \
             --restart unless-stopped \
             -p 8080:8000 \
             --name cnncls \
             "$IMAGE_URI"
+
+          echo "Application container started successfully"
