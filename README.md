@@ -4,10 +4,24 @@ A reproducible deep-learning project for classifying chest CT images into four c
 
 > **Medical disclaimer:** This project is for educational and research use only. Its predictions are not a medical diagnosis and must not be used to guide clinical decisions.
 
+![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
+![TensorFlow](https://img.shields.io/badge/TensorFlow-Keras-FF6F00?logo=tensorflow&logoColor=white)
+![VGG16](https://img.shields.io/badge/Model-VGG16-8A2BE2)
+![DVC](https://img.shields.io/badge/DVC-Pipelines-945DD6?logo=dvc&logoColor=white)
+![MLflow](https://img.shields.io/badge/MLflow-Tracking-0194E2?logo=mlflow&logoColor=white)
+![Flask](https://img.shields.io/badge/Flask-Web%20App-000000?logo=flask&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Container-2496ED?logo=docker&logoColor=white)
+![AWS EC2](https://img.shields.io/badge/AWS-EC2-FF9900?logo=amazonaws&logoColor=white)
+![Amazon ECR](https://img.shields.io/badge/AWS-ECR-FF9900?logo=amazonaws&logoColor=white)
+![GitHub Actions](https://img.shields.io/badge/GitHub%20Actions-CI%2FCD-2088FF?logo=githubactions&logoColor=white)
+![Git](https://img.shields.io/badge/Git-F05032?logo=git&logoColor=white)
+ 
+
 ## Table of contents
 
 - [What it does](#what-it-does)
 - [Project workflow](#project-workflow)
+- [Screenshots](#screenshots)
 - [Project structure](#project-structure)
 - [Requirements](#requirements)
 - [Run locally](#run-locally)
@@ -42,6 +56,42 @@ The pipeline is divided into four DVC stages:
 4. **Evaluation** — evaluates the saved model and writes loss and accuracy to `scores.json`.
 
 The stage commands, dependencies, parameters, outputs, and metrics are declared in [`dvc.yaml`](dvc.yaml). [`main.py`](main.py) also runs the stages sequentially without DVC.
+
+## Screenshots
+
+### MLflow
+
+| Experiment overview | Metrics |
+| --- | --- |
+| ![MLflow experiment overview](docs/screenshots/mlflow-01-experiment-overview.png) | ![Metrics](docs/screenshots/mlflow-02-metrics.png) |
+
+| Parameters  | Logged model |
+| --- | --- |
+| ![Parameters](docs/screenshots/mlflow-03-parameters-metrics.png) | ![Logged Model](docs/screenshots/mlflow-04-model-logged.png) |
+
+### DVC
+
+| DVC pipeline graph |
+| --- |
+| ![DVC pipelibe graph](docs/screenshots/dvc-01-pipeline.png) |
+
+### Web UI
+
+| Chest CT prediction interface |
+| --- |
+| ![Chest CT prediction interface](docs/screenshots/ui-01-prediction.png) |
+
+### AWS EC2
+
+| Application running on EC2 |
+| --- |
+| ![Application running on EC2](docs/screenshots/aws-ec2-01-running.png) |
+
+### CI/CD
+
+| GitHub Actions deployment workflow |
+| --- |
+| ![GitHub Actions deployment workflow](docs/screenshots/cicd-01-github-actions.png) |
 
 ## Project structure
 
