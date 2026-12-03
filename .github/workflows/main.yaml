@@ -32,9 +32,6 @@ jobs:
     needs: integration
     runs-on: ubuntu-latest
 
-    outputs:
-      image: ${{ steps.build-image.outputs.image }}
-
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
@@ -85,12 +82,9 @@ jobs:
           echo "Pushing Docker image to ECR..."
           docker push "$IMAGE_URI"
 
-          echo "image=$IMAGE_URI" >> "$GITHUB_OUTPUT"
-
           echo "Docker image pushed successfully"
 
-          echo "Generated image output:"
-          cat "$GITHUB_OUTPUT"
+          echo "Image URI: $IMAGE_URI"
 
   Continuous-Deployment:
     name: Continuous Deployment
@@ -109,31 +103,40 @@ jobs:
           aws-region: ${{ secrets.AWS_REGION }}
 
       - name: Login to Amazon ECR
+        id: login-ecr
         uses: aws-actions/amazon-ecr-login@v2
 
-      - name: Validate image output
+      - name: Set Docker Image URI
         env:
-          IMAGE_URI: ${{ needs.build-and-push-ecr-image.outputs.image }}
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY_NAME }}
+          IMAGE_TAG: latest
+
         run: |
           set -e
 
-          if [ -z "$IMAGE_URI" ]; then
-            echo "ERROR: Docker image URI was not passed from build job"
+          if [ -z "$ECR_REGISTRY" ]; then
+            echo "ERROR: ECR registry is empty"
             exit 1
           fi
 
-          echo "Image URI received successfully"
+          if [ -z "$ECR_REPOSITORY" ]; then
+            echo "ERROR: ECR repository variable is empty"
+            exit 1
+          fi
+
+          IMAGE_URI="${ECR_REGISTRY}/${ECR_REPOSITORY}:${IMAGE_TAG}"
+
+          echo "IMAGE_URI=$IMAGE_URI" >> "$GITHUB_ENV"
+
+          echo "Docker image URI configured successfully"
 
       - name: Pull latest image
-        env:
-          IMAGE_URI: ${{ needs.build-and-push-ecr-image.outputs.image }}
         run: |
           set -e
           docker pull "$IMAGE_URI"
 
       - name: Run Docker Image to serve users
-        env:
-          IMAGE_URI: ${{ needs.build-and-push-ecr-image.outputs.image }}
         run: |
           set -e
 
@@ -145,4 +148,4 @@ jobs:
             --name cnncls \
             "$IMAGE_URI"
 
-          echo "Application container started successfully"
+          echo "Application deployed successfully"
