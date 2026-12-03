@@ -1,3 +1,4 @@
+
 name: workflow
 
 on:
@@ -17,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
 
       - name: Lint code
         run: echo "Linting repository"
@@ -29,18 +30,21 @@ jobs:
     name: Continuous Delivery
     needs: integration
     runs-on: ubuntu-latest
+
     outputs:
       image: ${{ steps.build-image.outputs.image }}
+
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
 
       - name: Install Utilities
         run: |
           sudo apt-get update
           sudo apt-get install -y jq unzip
+
       - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v1
+        uses: aws-actions/configure-aws-credentials@v4
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
@@ -48,7 +52,7 @@ jobs:
 
       - name: Login to Amazon ECR
         id: login-ecr
-        uses: aws-actions/amazon-ecr-login@v1
+        uses: aws-actions/amazon-ecr-login@v2
 
       - name: Build, tag, and push image to Amazon ECR
         id: build-image
@@ -56,39 +60,75 @@ jobs:
           ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
           ECR_REPOSITORY: ${{ secrets.ECR_REPOSITORY_NAME }}
           IMAGE_TAG: latest
+
         run: |
-          # Build a docker container and
-          # push it to ECR so that it can
-          # be deployed to ECS.
-          docker build -t $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG .
-          docker push $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
-          echo "image=$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG" >> $GITHUB_OUTPUT
-          
-          
+          set -e
+
+          if [ -z "$ECR_REGISTRY" ]; then
+            echo "ERROR: ECR registry is empty"
+            exit 1
+          fi
+
+          if [ -z "$ECR_REPOSITORY" ]; then
+            echo "ERROR: ECR_REPOSITORY_NAME secret is missing"
+            exit 1
+          fi
+
+          IMAGE_URI="$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
+
+          echo "Building image..."
+          docker build -t "$IMAGE_URI" .
+
+          echo "Pushing image..."
+          docker push "$IMAGE_URI"
+
+          echo "image=$IMAGE_URI" >> "$GITHUB_OUTPUT"
+
+          echo "Image successfully pushed to ECR"
+
   Continuous-Deployment:
+    name: Continuous Deployment
     needs: build-and-push-ecr-image
     runs-on: self-hosted
+
     steps:
       - name: Checkout
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
 
       - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v1
+        uses: aws-actions/configure-aws-credentials@v4
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ secrets.AWS_REGION }}
 
       - name: Login to Amazon ECR
-        id: login-ecr
-        uses: aws-actions/amazon-ecr-login@v1
-      
-      
-      - name: Pull latest images
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Validate image output
+        env:
+          IMAGE_URI: ${{ needs.build-and-push-ecr-image.outputs.image }}
         run: |
-         docker pull "${{ needs.build-and-push-ecr-image.outputs.image }}"
-         
+          if [ -z "$IMAGE_URI" ]; then
+            echo "ERROR: Docker image URI was not passed from build job"
+            exit 1
+          fi
+
+          echo "Image URI received successfully"
+
+      - name: Pull latest image
+        env:
+          IMAGE_URI: ${{ needs.build-and-push-ecr-image.outputs.image }}
+        run: |
+          docker pull "$IMAGE_URI"
+
       - name: Run Docker Image to serve users
+        env:
+          IMAGE_URI: ${{ needs.build-and-push-ecr-image.outputs.image }}
         run: |
           docker rm -f cnncls 2>/dev/null || true
-          docker run -d --restart unless-stopped -p 8080:8000 --name=cnncls "${{ needs.build-and-push-ecr-image.outputs.image }}"
+          docker run -d \
+            --restart unless-stopped \
+            -p 8080:8000 \
+            --name cnncls \
+            "$IMAGE_URI"
